@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>日報タスク分析</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="container">
+        <div class="header__row">
+          <div>
+            <h1 class="title">日報タスク分析</h1>
+            <p class="subtitle">日報Markdownを読み込んで、タスクの傾向をざっくり可視化します。</p>
+          </div>
+          <div class="header__badge">
+            <span class="badge">HTML/CSS/JSのみ</span>
+            <span class="badge">ローカル動作</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="card">
+        <h2 class="card__title">1) 日報ファイルを読み込む</h2>
+        <div class="grid grid--2">
+          <div>
+            <label class="label" for="fileInput">ファイル選択（複数OK）</label>
+            <input id="fileInput" type="file" accept=".md,text/markdown,text/plain" multiple />
+            <p class="help">
+              `input/YYYY-MM-DD.md`（行リスト）と `output/YYYY-MM-DD-日報.md`（構造化Markdown）の両方に対応します。
+            </p>
+          </div>
+          <div>
+            <label class="label" for="folderInput">フォルダ選択（対応ブラウザのみ）</label>
+            <input id="folderInput" type="file" webkitdirectory directory multiple />
+            <p class="help">
+              フォルダ配下の <code>.md</code> をまとめて読み込みます（Chrome系で動作しやすいです）。
+            </p>
+          </div>
+        </div>
+
+        <div class="row row--actions">
+          <button id="analyzeBtn" class="btn btn--primary" disabled>解析する</button>
+          <button id="clearBtn" class="btn" disabled>読み込みをクリア</button>
+          <div class="spacer"></div>
+          <span id="fileCount" class="muted">0ファイル</span>
+        </div>
+
+        <details class="details">
+          <summary>読み込み仕様（ざっくり）</summary>
+          <ul class="list">
+            <li><strong>日付</strong>はファイル名内の <code>YYYY-MM-DD</code> を優先して使います。なければ本文の「日付：」も見ます。</li>
+            <li><strong>タスク</strong>は基本的に日報の <code>### 2. 実施内容（Do）</code> の「業務内容：」を抽出します。</li>
+            <li><code>input/</code> のような行リストは、各行を1タスクとして扱います。</li>
+          </ul>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">2) フィルタ</h2>
+        <div class="grid grid--3">
+          <div>
+            <label class="label" for="startDate">開始日</label>
+            <input id="startDate" type="date" />
+          </div>
+          <div>
+            <label class="label" for="endDate">終了日</label>
+            <input id="endDate" type="date" />
+          </div>
+          <div>
+            <label class="label" for="recentDays">直近N日</label>
+            <input id="recentDays" type="number" min="1" placeholder="例: 7" />
+            <p class="help">入力すると開始/終了日より優先します。</p>
+          </div>
+        </div>
+        <div class="row row--actions">
+          <button id="applyFilterBtn" class="btn btn--primary" disabled>フィルタを適用</button>
+          <button id="resetFilterBtn" class="btn" disabled>フィルタをリセット</button>
+          <div class="spacer"></div>
+          <span id="rangeLabel" class="muted">—</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">3) サマリー</h2>
+        <div class="kpis" id="kpis">
+          <div class="kpi">
+            <div class="kpi__label">日数</div>
+            <div class="kpi__value" id="kpiDays">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi__label">タスク件数</div>
+            <div class="kpi__value" id="kpiTasks">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi__label">主要カテゴリ</div>
+            <div class="kpi__value" id="kpiTopCategory">—</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">カテゴリ別（件数）</h2>
+          <div class="card__tools">
+            <button id="editRulesBtn" class="btn btn--small" disabled>カテゴリルール編集</button>
+            <button id="exportJsonBtn" class="btn btn--small" disabled>JSONを書き出し</button>
+          </div>
+        </div>
+        <div id="categoryTableWrap" class="table-wrap muted">解析結果がここに表示されます。</div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">日別サマリー</h2>
+        <div id="dailyTableWrap" class="table-wrap muted">解析結果がここに表示されます。</div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Plan vs Do（簡易）</h2>
+        <p class="help">
+          Planの箇条書きとDoのタスク文言を、キーワードの重なりでざっくり紐付けます（精度は高くありません）。
+        </p>
+        <div id="planDoWrap" class="table-wrap muted">解析結果がここに表示されます。</div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">ヘルプ</h2>
+        <div class="prose">
+          <ul class="list">
+            <li><strong>使い方</strong>：上の「日報ファイルを読み込む」で複数の <code>.md</code> を選び、「解析する」を押してください。</li>
+            <li><strong>おすすめ</strong>：まずは `output/*-日報.md` を複数日分読み込むと、Do/Planの抽出が安定します。</li>
+            <li><strong>カテゴリが合わない</strong>：カテゴリルール編集でキーワードを足して、再解析してください（ルールはブラウザに保存します）。</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="rulesDialog" class="dialog">
+      <form method="dialog" class="dialog__body">
+        <div class="dialog__head">
+          <h3 class="dialog__title">カテゴリルール（JSON）</h3>
+          <button class="btn btn--small" value="cancel">閉じる</button>
+        </div>
+        <p class="help">
+          形式：<code>[{"category":"カテゴリ名","keywords":["キーワード1","キーワード2"]}, ...]</code>
+        </p>
+        <textarea id="rulesTextarea" class="textarea" spellcheck="false"></textarea>
+        <div class="row row--actions">
+          <button id="saveRulesBtn" class="btn btn--primary" value="ok">保存して再解析</button>
+          <button id="resetRulesBtn" class="btn" value="ok">デフォルトに戻す</button>
+          <div class="spacer"></div>
+          <span id="rulesError" class="error"></span>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
